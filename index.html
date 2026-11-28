@@ -281,8 +281,17 @@
         <span class="fieldIcon" id="otherSheetHeadingIcon"></span>
         <span>スプレッドシート送信（試験中）</span>
       </div>
+      <div class="field gasMailSetup">
+        <span>会社のメールで設定する（おすすめ）</span>
+        <input type="email" id="gasSetupEmail" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" placeholder="例）xxxx@kk35.jp">
+        <button id="gasSendCodeBtn" class="ghostBtn" type="button">確認番号をメールで送る</button>
+        <input type="text" id="gasSetupCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="届いた6桁の確認番号">
+        <button id="gasVerifyBtn" class="ghostBtn" type="button">設定する</button>
+        <div id="gasSetupStatus" class="exportHint"></div>
+        <button id="gasRestoreBtn" class="ghostBtn" type="button" hidden>送ってある記録をアプリに戻す</button>
+      </div>
       <div class="field">
-        <span>設定リンクの貼り付け（ホーム画面のアプリはこちら）</span>
+        <span>設定リンクの貼り付け（前からの方法。メールで設定した人は不要）</span>
         <input type="text" id="gasLinkInput" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="受け取った設定リンクを貼り付け">
         <button id="gasLinkApplyBtn" class="ghostBtn"><span class="inlineIcon" id="gasLinkIcon"></span>リンクから設定を入れる</button>
       </div>
@@ -570,9 +579,8 @@
       <ol class="guideSteps">
         <li><b>氏名を入れる</b>（車両管理 → 氏名）。表紙に印刷されます</li>
         <li><b>車両の情報を入れる</b>（車両管理 → 年式・車種・排気量）。表紙に印刷されます</li>
-        <li><b>設定リンクを貼る</b>（その他 → スプレッドシート送信 → 設定リンクの貼り付け）。リンクは管理者から届きます。ホーム画面に追加したアプリの中で貼ってください</li>
-        <li><b>会社のメールアドレスを入れる</b>（@kk35.jp）。あなた専用のシートが、このアドレスに共有されます</li>
-        <li><b>「接続テスト」を押す</b>。「接続できました」と出ればOKです</li>
+        <li><b>会社のメールで設定する</b>（その他 → スプレッドシート送信 → 会社のメールで設定する）。メールアドレスを入れて「確認番号をメールで送る」を押し、届いた6桁の番号を入れて「設定する」を押します。ホーム画面に追加したアプリの中でやってください</li>
+        <li><b>「設定できました」と出ればOK</b>。あなた専用のシートは、初めて送ったときにこのメールアドレスに共有されます</li>
       </ol>
 
       <h4 class="guideSubHeading">毎月やること（16日以降）</h4>
@@ -588,10 +596,11 @@
       <h4 class="guideSubHeading">困ったとき</h4>
       <ul class="guideSteps">
         <li><b>「送れませんでした」と出た</b>：電波のよい所で、もう一度送ってください</li>
-        <li><b>「管理者の確認待ちです」と出た</b>：名前とメールがまだ登録されていません。管理者（工事部 木村）に連絡してください</li>
+        <li><b>「管理者の確認待ちです」と出た</b>：「会社のメールで設定する」をやり直すと、自動で登録されます。それでも出るときは管理者（工事部 木村）に連絡してください</li>
+        <li><b>機種変更した・アプリを消してしまった</b>：「会社のメールで設定する」をやり直して、「送ってある記録をアプリに戻す」を押すと、送ってある日の記録が戻ります（写真は戻りません。まだ送っていない日も戻りません）</li>
         <li><b>送ったあとで記録を直した</b>：同じ期間をもう一度送れば上書きされます（その他 → 送る期間 で選んで送ることもできます）</li>
         <li><b>中抜けのある日</b>は、今は専用シートに入りません（扱いを調整中です）</li>
-        <li>設定リンクを入れていない端末では、送信ボタンを押すとBox用のファイル共有になります</li>
+        <li>スプレッドシート送信を設定していない端末では、送信ボタンを押すとBox用のファイル共有になります</li>
       </ul>
     </div>
     <div class="guideSection">
@@ -640,6 +649,6 @@
   </div>
 </div>
 
-<script src="app.js?v=68"></script>
+<script src="app.js?v=69"></script>
 </body>
 </html>

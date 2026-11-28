@@ -2,7 +2,7 @@
 
 // index.htmlのapp.js/style.css読み込み時の?v=番号と合わせて手動更新する
 // (実際にこのapp.jsが読み込まれて実行された、という一番確実な証拠になる)
-const APP_VERSION = 68;
+const APP_VERSION = 69;
 
 // 新しい版が届いても、撮影中・写真選び中・入力中など使っている途中には読み込み直さない
 // （読み込み直しで撮影した写真や入力中の内容が失われるのを防ぐ）。
@@ -205,6 +205,7 @@ const LINK_ICON_SVG = strokeIcon(
 /* ---------- お知らせ ---------- */
 // 新しい項目を配列の先頭に追加していく(新しい順)
 const ANNOUNCEMENTS = [
+  { date: "2026-11-28", type: "feature", text: "スプレッドシート送信を、会社のメールで設定できるようにしました（その他 → スプレッドシート送信 → 会社のメールで設定する）。届いた確認番号を入れるだけで、設定リンクは要りません。機種変更やアプリを消したあとも、同じ手順で設定し直して「送ってある記録をアプリに戻す」で記録を戻せます。今の設定のままでも送れます" },
   { date: "2026-11-18", type: "fix", text: "バグ点検の指摘を修正しました（乗らなかった日に写真の読み取り結果が入ることがある・日付が分からなかった写真を続けて入れると二重になったり抜けたりする・乗らなかったの確認が空の日にも出る・読み取り結果がカレンダーにすぐ出ない ほか）" },
   { date: "2026-11-18", type: "fix", text: "オプション・その他の画面で、「基本設定」「データ管理」などの見出しを大きくし、まとまりごとに枠で囲んで見分けやすくしました" },
   { date: "2026-11-18", type: "feature", text: "ホームに「カレンダーでまとめて入力」を追加しました。期間を1画面で見て空いている日を埋められます。カメラで撮っておいたメーターの写真をまとめて選ぶと、撮った日時で日付に振り分けます（早い写真＝開始、遅い写真＝終了）。乗らなかった日は1タップで埋められます" },
@@ -2042,6 +2043,15 @@ async function maybeAutoBackup() {
    Box送信は残してある(こちらが定着するまでの予備) */
 const GAS_URL_KEY = "koutsuu-kiroku-gas-url";
 const GAS_TOKEN_KEY = "koutsuu-kiroku-gas-token";
+// 人ごとの合言葉（会社のメールで本人確認して受け取る。2026-11-28〜）。受け口のURLはアプリに内蔵して、設定リンクを配らなくてよくする
+const GAS_PTOKEN_KEY = "koutsuu-kiroku-gas-ptoken";
+const GAS_DEFAULT_URL = "https://script.google.com/macros/s/AKfycbwlMeOXzybBihYGkq-6P-Jpb5s2Bd0e_7GRUsoBm-0ARqZOdPHDIMfRNoX0VG5YCR0R/exec";
+function getGasUrl() {
+  return getLocal(GAS_URL_KEY) || GAS_DEFAULT_URL;
+}
+function hasPersonalToken() {
+  return !!(getLocal(GAS_PTOKEN_KEY) && getLocal(GAS_EMAIL_KEY));
+}
 const GAS_SENT_KEY = "koutsuu-kiroku-gas-sent";
 const GAS_EMAIL_KEY = "koutsuu-kiroku-gas-email";
 const GAS_PERSONAL_URL_KEY = "koutsuu-kiroku-gas-personal-url";
@@ -2067,6 +2077,7 @@ function setLocal(key, value) {
 }
 
 function loadGasFields() {
+  refreshMailSetup();
   gasUrlInput.value = getLocal(GAS_URL_KEY);
   gasTokenInput.value = getLocal(GAS_TOKEN_KEY);
   gasEmailInput.value = getLocal(GAS_EMAIL_KEY);
@@ -2117,7 +2128,7 @@ function updateGasStatus() {
   const entries = Object.entries(log || {}).filter(([, v]) => v && Number.isFinite(v.at));
   const latest = entries.sort((a, b) => b[1].at - a[1].at)[0];
   if (!latest) {
-    setGasStatus(getLocal(GAS_URL_KEY) && getLocal(GAS_TOKEN_KEY) ? "設定済み（まだ送っていません）" : "未設定");
+    setGasStatus(isGasConfigured() ? "設定済み（まだ送っていません）" : "未設定");
     return;
   }
   const d = new Date(latest[1].at);
@@ -2125,10 +2136,16 @@ function updateGasStatus() {
 }
 
 // timeoutMs: 写真のように大きいものを送るときは長めにする（携帯回線で30秒だと間に合わないことがある）
-async function gasRequest(action, extra = {}, { timeoutMs = 30000 } = {}) {
-  const url = getLocal(GAS_URL_KEY);
+async function gasRequest(action, extra = {}, { timeoutMs = 30000, open = false } = {}) {
+  const url = getGasUrl();
   const token = getLocal(GAS_TOKEN_KEY);
-  if (!url || !token) throw new Error("受け口のURLと合言葉を入れてください");
+  const auth = {};
+  if (token) auth.token = token;
+  if (hasPersonalToken()) {
+    auth.personalToken = getLocal(GAS_PTOKEN_KEY);
+    auth.email = getLocal(GAS_EMAIL_KEY);
+  }
+  if (!open && !auth.token && !auth.personalToken) throw new Error("「会社のメールで設定する」で設定してください");
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -2136,7 +2153,7 @@ async function gasRequest(action, extra = {}, { timeoutMs = 30000 } = {}) {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ token, action, appVersion: String(APP_VERSION), ...extra }),
+      body: JSON.stringify({ ...auth, action, appVersion: String(APP_VERSION), ...extra }),
       redirect: "follow",
       signal: ctrl.signal,
     });
@@ -2233,7 +2250,7 @@ gasTestBtn.addEventListener("click", async () => {
 });
 
 function isGasConfigured() {
-  return !!(getLocal(GAS_URL_KEY) && getLocal(GAS_TOKEN_KEY));
+  return !!getGasUrl() && (!!getLocal(GAS_TOKEN_KEY) || hasPersonalToken());
 }
 
 // 送信中〜結果の画面（送れたのか分からないまま元の画面に戻らないように、結果を見て閉じてもらう）
@@ -4086,3 +4103,111 @@ calPhotoInput.addEventListener("change", async () => {
 });
 document.getElementById("detailNoDriveBtn").addEventListener("click", markNoDrive);
 document.getElementById("detailNextDayBtn").addEventListener("click", goToNextOpenDay);
+
+
+/* ---------- 会社のメールで設定する（人ごとの合言葉）----------
+   メールに届いた確認番号を入れると、その人専用の合言葉をアプリが受け取る。管理者が合言葉を配らなくてよい */
+const gasSetupEmail = document.getElementById("gasSetupEmail");
+const gasSetupCode = document.getElementById("gasSetupCode");
+const gasSetupStatus = document.getElementById("gasSetupStatus");
+const gasSendCodeBtn = document.getElementById("gasSendCodeBtn");
+const gasVerifyBtn = document.getElementById("gasVerifyBtn");
+const gasRestoreBtn = document.getElementById("gasRestoreBtn");
+
+function refreshMailSetup() {
+  if (!gasSetupEmail.value) gasSetupEmail.value = getLocal(GAS_EMAIL_KEY);
+  gasRestoreBtn.hidden = !hasPersonalToken();
+  if (hasPersonalToken() && !gasSetupStatus.textContent) {
+    gasSetupStatus.textContent = `✓ ${getLocal(GAS_EMAIL_KEY)} で設定済みです`;
+  }
+}
+
+gasSendCodeBtn.addEventListener("click", async () => {
+  const email = gasSetupEmail.value.trim().toLowerCase();
+  if (!/^[A-Za-z0-9._%+\-]+@kk35\.jp$/i.test(email)) {
+    gasSetupStatus.textContent = "× 会社のメールアドレス（@kk35.jp）を入れてください";
+    return;
+  }
+  gasSendCodeBtn.disabled = true;
+  gasSetupStatus.textContent = "確認番号を送っています…";
+  try {
+    await gasRequest("requestCode", { email }, { open: true });
+    gasSetupStatus.textContent = `${email} に確認番号を送りました。10分以内に、下に入れて「設定する」を押してください`;
+    gasSetupCode.focus();
+  } catch (e) {
+    gasSetupStatus.textContent = `× ${e.message}`;
+  } finally {
+    gasSendCodeBtn.disabled = false;
+  }
+});
+
+gasVerifyBtn.addEventListener("click", async () => {
+  const email = gasSetupEmail.value.trim().toLowerCase();
+  const code = gasSetupCode.value.replace(/\D/g, "");
+  if (code.length !== 6) {
+    gasSetupStatus.textContent = "× 届いた6桁の確認番号を入れてください";
+    return;
+  }
+  gasVerifyBtn.disabled = true;
+  gasSetupStatus.textContent = "確かめています…";
+  try {
+    const res = await gasRequest("verifyCode", { email, code }, { open: true });
+    if (!(setLocal(GAS_PTOKEN_KEY, res.token) && setLocal(GAS_EMAIL_KEY, res.email))) {
+      gasSetupStatus.textContent = "× この端末では設定を保存できませんでした（プライベートブラウズ等の可能性があります）";
+      return;
+    }
+    gasEmailInput.value = res.email;
+    gasSetupCode.value = "";
+    gasSetupStatus.textContent = `✓ 設定できました（${res.email}）。このまま送信できます`;
+    refreshMailSetup();
+    updateGasStatus();
+  } catch (e) {
+    gasSetupStatus.textContent = `× ${e.message}`;
+  } finally {
+    gasVerifyBtn.disabled = false;
+  }
+});
+
+// 送ってある記録を、スマホの中が空いている日だけ戻す（入っている日は上書きしない。写真は戻さない）
+gasRestoreBtn.addEventListener("click", async () => {
+  if (!confirm("スプレッドシートへ送ってある記録を、このアプリに戻します。\nアプリに入っている日はそのままで、空いている日だけ戻します（写真は戻りません）。よろしいですか？")) return;
+  gasRestoreBtn.disabled = true;
+  gasSetupStatus.textContent = "送ってある記録を読み込んでいます…";
+  try {
+    const res = await gasRequest("myRecords", {}, { timeoutMs: 60000 });
+    let restored = 0;
+    let kept = 0;
+    for (const r of res.records || []) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date)) continue;
+      const local = await getRecord(r.date, { images: false });
+      const localHasData =
+        local && (local.start != null || local.end != null || local.destination || local.hasPhotoStart || local.hasPhotoEnd || local.noDrive);
+      if (localHasData) {
+        kept++;
+        continue;
+      }
+      await putRecord({
+        date: r.date,
+        destination: r.destination || "",
+        start: r.start,
+        end: r.end,
+        hasBreak: !!r.hasBreak,
+        start2: r.start2,
+        end2: r.end2,
+        updatedAt: Date.now(),
+      });
+      restored++;
+    }
+    gasSetupStatus.textContent =
+      (res.records || []).length === 0
+        ? "送ってある記録はまだありません"
+        : `✓ ${restored}日分を戻しました${kept ? `（アプリに入っている ${kept}日分はそのまま）` : ""}`;
+    if (!homeView.hidden) renderHome();
+  } catch (e) {
+    gasSetupStatus.textContent = `× 戻せませんでした: ${e.message}`;
+  } finally {
+    gasRestoreBtn.disabled = false;
+  }
+});
+
+refreshMailSetup();
