@@ -7,19 +7,37 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="走行距離">
-<title>走行距離メモ</title>
+<title>社内アプリ</title>
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
 
 <div id="loadingView" class="loadingView">
-  <img src="hero-illustration.png?v=20" class="loadingHeroImg" alt="">
-  <div class="loadingTitle">走行距離メモ</div>
   <div id="loadingSpinner" class="spinner"></div>
   <div id="loadingText" class="loadingText">読み込み中...</div>
+</div>
+
+<!-- 初めて開いたときの確認画面（2026-11-28）。会社のメールで確認できるまで、アプリの中身は出さない -->
+<div id="gateView" class="gateView" hidden>
+  <div class="gateBox">
+    <div class="gateTitle">社内アプリ</div>
+    <p class="gateText">社員の方だけが使えます。会社のメールアドレスで確認してください。</p>
+    <label class="gateField">
+      <span>会社のメールアドレス</span>
+      <input type="email" id="gateEmail" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" placeholder="例）xxxx@kk35.jp">
+    </label>
+    <button id="gateSendBtn" class="gateBtn" type="button">確認番号をメールで送る</button>
+    <label class="gateField">
+      <span>届いた6桁の確認番号</span>
+      <input type="text" id="gateCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+    </label>
+    <button id="gateVerifyBtn" class="gateBtn primary" type="button">確認する</button>
+    <div id="gateStatus" class="gateStatus" role="status"></div>
+    <p class="gateHint">iPhoneでホーム画面に追加して使うときは、先に「ホーム画面に追加」をして、追加したアイコンから開いて確認してください。</p>
+  </div>
 </div>
 
 <div id="homeView" class="view" hidden>
@@ -579,7 +597,7 @@
       <ol class="guideSteps">
         <li><b>氏名を入れる</b>（車両管理 → 氏名）。表紙に印刷されます</li>
         <li><b>車両の情報を入れる</b>（車両管理 → 年式・車種・排気量）。表紙に印刷されます</li>
-        <li><b>会社のメールで設定する</b>（その他 → スプレッドシート送信 → 会社のメールで設定する）。メールアドレスを入れて「確認番号をメールで送る」を押し、届いた6桁の番号を入れて「設定する」を押します。ホーム画面に追加したアプリの中でやってください</li>
+        <li><b>会社のメールで確認する</b>。初めて開いたときに出る画面で、メールアドレスを入れて「確認番号をメールで送る」を押し、届いた6桁の番号を入れます。ホーム画面に追加したアプリの中でやってください（あとから設定し直すときは、その他 → スプレッドシート送信 → 会社のメールで設定する）</li>
         <li><b>「設定できました」と出ればOK</b>。あなた専用のシートは、初めて送ったときにこのメールアドレスに共有されます</li>
       </ol>
 
@@ -649,6 +667,6 @@
   </div>
 </div>
 
-<script src="app.js?v=70"></script>
+<script src="app.js?v=71"></script>
 </body>
 </html>

@@ -1925,3 +1925,88 @@ html, body {
   font-weight: 600;
   padding: 12px 8px;
 }
+
+/* 初めて開いたときの確認画面（アプリの名前や絵は出さない） */
+.gateView {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  z-index: 120;
+}
+.gateView[hidden] {
+  display: none;
+}
+.gateBox {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px 20px;
+}
+.gateTitle {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+.gateText,
+.gateHint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.gateField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.gateField input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-size: 16px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+}
+.gateField input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.gateBtn {
+  padding: 13px;
+  border-radius: 12px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.gateBtn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.gateBtn:disabled {
+  opacity: 0.6;
+}
+.gateStatus {
+  min-height: 1.4em;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}

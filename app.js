@@ -2,7 +2,7 @@
 
 // index.htmlのapp.js/style.css読み込み時の?v=番号と合わせて手動更新する
 // (実際にこのapp.jsが読み込まれて実行された、という一番確実な証拠になる)
-const APP_VERSION = 70;
+const APP_VERSION = 71;
 
 // 新しい版が届いても、撮影中・写真選び中・入力中など使っている途中には読み込み直さない
 // （読み込み直しで撮影した写真や入力中の内容が失われるのを防ぐ）。
@@ -205,6 +205,7 @@ const LINK_ICON_SVG = strokeIcon(
 /* ---------- お知らせ ---------- */
 // 新しい項目を配列の先頭に追加していく(新しい順)
 const ANNOUNCEMENTS = [
+  { date: "2026-11-28", type: "feature", text: "初めて開いたときは、会社のメールで確認する画面だけが出るようにしました（確認が済むと、いつもの画面になります）。今お使いの方は、そのまま使えます" },
   { date: "2026-11-28", type: "feature", text: "スプレッドシート送信を、会社のメールで設定できるようにしました（その他 → スプレッドシート送信 → 会社のメールで設定する）。届いた確認番号を入れるだけで、設定リンクは要りません。機種変更やアプリを消したあとも、同じ手順で設定し直して「送ってある記録をアプリに戻す」で記録を戻せます。今の設定のままでも送れます" },
   { date: "2026-11-18", type: "fix", text: "バグ点検の指摘を修正しました（乗らなかった日に写真の読み取り結果が入ることがある・日付が分からなかった写真を続けて入れると二重になったり抜けたりする・乗らなかったの確認が空の日にも出る・読み取り結果がカレンダーにすぐ出ない ほか）" },
   { date: "2026-11-18", type: "fix", text: "オプション・その他の画面で、「基本設定」「データ管理」などの見出しを大きくし、まとまりごとに枠で囲んで見分けやすくしました" },
@@ -3732,6 +3733,13 @@ window.addEventListener("pagehide", saveQuietly);
     return;
   }
   loadingView.hidden = true;
+  // 会社のメールで確認できていない端末には、確認画面だけを出す（外の人が開いても、何のアプリか分からないように）。
+  // 前からの共通の合言葉が入っている端末は、今までどおり使える
+  if (!isGasConfigured()) {
+    showGate();
+    return;
+  }
+  document.title = "走行距離メモ";
   homeView.hidden = false;
   // 端末のストレージ整理で記録や写真が自動的に消されないよう、保存の継続を求めておく（断られても支障なし）
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -4152,7 +4160,7 @@ gasVerifyBtn.addEventListener("click", async () => {
   gasSetupStatus.textContent = "確かめています…";
   try {
     const res = await gasRequest("verifyCode", { email, code }, { open: true });
-    if (!(setLocal(GAS_PTOKEN_KEY, res.token) && setLocal(GAS_EMAIL_KEY, res.email))) {
+    if (!saveVerifiedToken(res)) {
       gasSetupStatus.textContent = "× この端末では設定を保存できませんでした（プライベートブラウズ等の可能性があります）";
       return;
     }
@@ -4211,3 +4219,77 @@ gasRestoreBtn.addEventListener("click", async () => {
 });
 
 refreshMailSetup();
+
+
+/* ---------- 初めて開いたときの確認画面 ---------- */
+const gateView = document.getElementById("gateView");
+const gateEmail = document.getElementById("gateEmail");
+const gateCode = document.getElementById("gateCode");
+const gateStatus = document.getElementById("gateStatus");
+const gateSendBtn = document.getElementById("gateSendBtn");
+const gateVerifyBtn = document.getElementById("gateVerifyBtn");
+const COMPANY_EMAIL_RE = /^[A-Za-z0-9._%+\-]+@kk35\.jp$/i;
+
+function saveVerifiedToken(res) {
+  return !!(res && res.token && setLocal(GAS_PTOKEN_KEY, res.token) && setLocal(GAS_EMAIL_KEY, res.email));
+}
+
+function showGate() {
+  homeView.hidden = true;
+  listView.hidden = true;
+  settingsView.hidden = true;
+  calendarView.hidden = true;
+  detailView.hidden = true;
+  gateView.hidden = false;
+  if (!gateEmail.value) gateEmail.value = getLocal(GAS_EMAIL_KEY);
+}
+
+gateSendBtn.addEventListener("click", async () => {
+  const email = gateEmail.value.trim().toLowerCase();
+  if (!COMPANY_EMAIL_RE.test(email)) {
+    gateStatus.textContent = "会社のメールアドレス（@kk35.jp）を入れてください";
+    return;
+  }
+  gateSendBtn.disabled = true;
+  gateStatus.textContent = "確認番号を送っています…";
+  try {
+    await gasRequest("requestCode", { email }, { open: true });
+    gateStatus.textContent = `${email} に確認番号を送りました。10分以内に入れてください`;
+    gateCode.focus();
+  } catch (e) {
+    gateStatus.textContent = e.message;
+  } finally {
+    gateSendBtn.disabled = false;
+  }
+});
+
+gateVerifyBtn.addEventListener("click", async () => {
+  const email = gateEmail.value.trim().toLowerCase();
+  const code = gateCode.value.replace(/\D/g, "");
+  if (!COMPANY_EMAIL_RE.test(email)) {
+    gateStatus.textContent = "会社のメールアドレス（@kk35.jp）を入れてください";
+    return;
+  }
+  if (code.length !== 6) {
+    gateStatus.textContent = "届いた6桁の確認番号を入れてください";
+    return;
+  }
+  gateVerifyBtn.disabled = true;
+  gateStatus.textContent = "確かめています…";
+  try {
+    const res = await gasRequest("verifyCode", { email, code }, { open: true });
+    if (!saveVerifiedToken(res)) {
+      gateStatus.textContent = "この端末では設定を保存できませんでした（プライベートブラウズ等の可能性があります）";
+      return;
+    }
+    gateCode.value = "";
+    gateView.hidden = true;
+    document.title = "走行距離メモ";
+    await showSection("home");
+    showSavedToast("確認できました");
+  } catch (e) {
+    gateStatus.textContent = e.message;
+  } finally {
+    gateVerifyBtn.disabled = false;
+  }
+});
