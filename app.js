@@ -2,7 +2,7 @@
 
 // index.htmlのapp.js/style.css読み込み時の?v=番号と合わせて手動更新する
 // (実際にこのapp.jsが読み込まれて実行された、という一番確実な証拠になる)
-const APP_VERSION = 71;
+const APP_VERSION = 72;
 
 // 新しい版が届いても、撮影中・写真選び中・入力中など使っている途中には読み込み直さない
 // （読み込み直しで撮影した写真や入力中の内容が失われるのを防ぐ）。
@@ -205,6 +205,7 @@ const LINK_ICON_SVG = strokeIcon(
 /* ---------- お知らせ ---------- */
 // 新しい項目を配列の先頭に追加していく(新しい順)
 const ANNOUNCEMENTS = [
+  { date: "2026-11-28", type: "fix", text: "バグ点検の指摘を修正しました（会社のメールで設定した人の名前の扱いを厳しくした、前から記録している端末は確認画面で止めない、記録を戻すときに中抜けだけの日を上書きしない ほか）" },
   { date: "2026-11-28", type: "feature", text: "初めて開いたときは、会社のメールで確認する画面だけが出るようにしました（確認が済むと、いつもの画面になります）。今お使いの方は、そのまま使えます" },
   { date: "2026-11-28", type: "feature", text: "スプレッドシート送信を、会社のメールで設定できるようにしました（その他 → スプレッドシート送信 → 会社のメールで設定する）。届いた確認番号を入れるだけで、設定リンクは要りません。機種変更やアプリを消したあとも、同じ手順で設定し直して「送ってある記録をアプリに戻す」で記録を戻せます。今の設定のままでも送れます" },
   { date: "2026-11-18", type: "fix", text: "バグ点検の指摘を修正しました（乗らなかった日に写真の読み取り結果が入ることがある・日付が分からなかった写真を続けて入れると二重になったり抜けたりする・乗らなかったの確認が空の日にも出る・読み取り結果がカレンダーにすぐ出ない ほか）" },
@@ -2046,12 +2047,13 @@ const GAS_URL_KEY = "koutsuu-kiroku-gas-url";
 const GAS_TOKEN_KEY = "koutsuu-kiroku-gas-token";
 // 人ごとの合言葉（会社のメールで本人確認して受け取る。2026-11-28〜）。受け口のURLはアプリに内蔵して、設定リンクを配らなくてよくする
 const GAS_PTOKEN_KEY = "koutsuu-kiroku-gas-ptoken";
+const GAS_PEMAIL_KEY = "koutsuu-kiroku-gas-pemail"; // 本人確認したメール（合言葉と組で使う）
 const GAS_DEFAULT_URL = "https://script.google.com/macros/s/AKfycbwlMeOXzybBihYGkq-6P-Jpb5s2Bd0e_7GRUsoBm-0ARqZOdPHDIMfRNoX0VG5YCR0R/exec";
 function getGasUrl() {
   return getLocal(GAS_URL_KEY) || GAS_DEFAULT_URL;
 }
 function hasPersonalToken() {
-  return !!(getLocal(GAS_PTOKEN_KEY) && getLocal(GAS_EMAIL_KEY));
+  return !!(getLocal(GAS_PTOKEN_KEY) && getLocal(GAS_PEMAIL_KEY));
 }
 const GAS_SENT_KEY = "koutsuu-kiroku-gas-sent";
 const GAS_EMAIL_KEY = "koutsuu-kiroku-gas-email";
@@ -2144,7 +2146,7 @@ async function gasRequest(action, extra = {}, { timeoutMs = 30000, open = false 
   if (token) auth.token = token;
   if (hasPersonalToken()) {
     auth.personalToken = getLocal(GAS_PTOKEN_KEY);
-    auth.email = getLocal(GAS_EMAIL_KEY);
+    auth.email = getLocal(GAS_PEMAIL_KEY);
   }
   if (!open && !auth.token && !auth.personalToken) throw new Error("「会社のメールで設定する」で設定してください");
   const ctrl = new AbortController();
@@ -3735,7 +3737,7 @@ window.addEventListener("pagehide", saveQuietly);
   loadingView.hidden = true;
   // 会社のメールで確認できていない端末には、確認画面だけを出す（外の人が開いても、何のアプリか分からないように）。
   // 前からの共通の合言葉が入っている端末は、今までどおり使える
-  if (!isGasConfigured()) {
+  if (!isGasConfigured() && !(await hasLocalRecords())) {
     showGate();
     return;
   }
@@ -4123,10 +4125,10 @@ const gasVerifyBtn = document.getElementById("gasVerifyBtn");
 const gasRestoreBtn = document.getElementById("gasRestoreBtn");
 
 function refreshMailSetup() {
-  if (!gasSetupEmail.value) gasSetupEmail.value = getLocal(GAS_EMAIL_KEY);
+  if (!gasSetupEmail.value) gasSetupEmail.value = getLocal(GAS_PEMAIL_KEY) || getLocal(GAS_EMAIL_KEY);
   gasRestoreBtn.hidden = !hasPersonalToken();
   if (hasPersonalToken() && !gasSetupStatus.textContent) {
-    gasSetupStatus.textContent = `✓ ${getLocal(GAS_EMAIL_KEY)} で設定済みです`;
+    gasSetupStatus.textContent = `✓ ${getLocal(GAS_PEMAIL_KEY)} で設定済みです`;
   }
 }
 
@@ -4189,7 +4191,9 @@ gasRestoreBtn.addEventListener("click", async () => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date)) continue;
       const local = await getRecord(r.date, { images: false });
       const localHasData =
-        local && (local.start != null || local.end != null || local.destination || local.hasPhotoStart || local.hasPhotoEnd || local.noDrive);
+        local &&
+        (local.start != null || local.end != null || local.start2 != null || local.end2 != null || local.hasBreak ||
+          local.destination || local.hasPhotoStart || local.hasPhotoEnd || local.noDrive);
       if (localHasData) {
         kept++;
         continue;
@@ -4231,7 +4235,8 @@ const gateVerifyBtn = document.getElementById("gateVerifyBtn");
 const COMPANY_EMAIL_RE = /^[A-Za-z0-9._%+\-]+@kk35\.jp$/i;
 
 function saveVerifiedToken(res) {
-  return !!(res && res.token && setLocal(GAS_PTOKEN_KEY, res.token) && setLocal(GAS_EMAIL_KEY, res.email));
+  // 専用シートを共有する先のメール（前からの欄）も、確認したメールにそろえる
+  return !!(res && res.token && setLocal(GAS_PTOKEN_KEY, res.token) && setLocal(GAS_PEMAIL_KEY, res.email) && setLocal(GAS_EMAIL_KEY, res.email));
 }
 
 function showGate() {
@@ -4285,6 +4290,7 @@ gateVerifyBtn.addEventListener("click", async () => {
     gateCode.value = "";
     gateView.hidden = true;
     document.title = "走行距離メモ";
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     await showSection("home");
     showSavedToast("確認できました");
   } catch (e) {
@@ -4293,3 +4299,23 @@ gateVerifyBtn.addEventListener("click", async () => {
     gateVerifyBtn.disabled = false;
   }
 });
+
+
+// この端末に記録が1件でもあるか（前から使っている人を、確認画面で止めないため）
+async function hasLocalRecords() {
+  try {
+    const db = await dbPromise;
+    return await new Promise((resolve) => {
+      const req = db.transaction(STORE, "readonly").objectStore(STORE).count();
+      req.onsuccess = () => resolve((req.result || 0) > 0);
+      req.onerror = () => resolve(false);
+    });
+  } catch (e) {
+    return false;
+  }
+}
+
+// 前の版（v69〜v71）でメールの確認をした端末は、確認したメールを別に持っていないので、一度だけ写す
+if (getLocal(GAS_PTOKEN_KEY) && !getLocal(GAS_PEMAIL_KEY) && getLocal(GAS_EMAIL_KEY)) {
+  setLocal(GAS_PEMAIL_KEY, getLocal(GAS_EMAIL_KEY));
+}
